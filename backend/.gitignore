@@ -1,0 +1,46 @@
+# Binaries and Executables
+bin/
+tmp/
+out/
+dist/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+cmd/api/api
+cmd/server/server
+server
+
+# IDEs and Editors
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*~
+
+# Operating System Files
+.DS_Store
+Thumbs.db
+db.db
+*.db
+
+# Environment and Secrets (CRITICAL for security)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Log Files
+*.log
+logs/
+
+# Go dependency and test coverage files
+*.out
+*.test
+*.prof
+vendor/
