@@ -13,5 +13,21 @@ type CreateSpotReq struct {
 	Whatsapp       string  `json:"whatsapp"`
 	Instagram      string  `json:"instagram"`
 	Facebook       string  `json:"facebook"`
-	Website        string  `json:"website"`
+	Tiktok         string   `json:"tiktok"`
+	Website        string   `json:"website"`
+	ImageURL       string   `json:"image_url"`
+	Categories     []string `json:"categories"`
+	MapURL         string   `json:"map_url"`
+	Rating         float64  `json:"rating"`
+}
+
+type LinkFishReq struct {
+	Percentage int     `json:"percentage" validate:"required,min=1,max=100"`
+	AvgWeight  float64 `json:"avg_weight"`
+	MaxWeight  float64 `json:"max_weight"`
+}
+
+type LinkBaitReq struct {
+	EffectivenessScore int    `json:"effectiveness_score" validate:"required,min=1,max=100"`
+	Notes              string `json:"notes"`
 }

@@ -19,6 +19,7 @@ CREATE TABLE spots (
     whatsapp VARCHAR(50),
     instagram VARCHAR(50),
     facebook VARCHAR(50),
+    tiktok VARCHAR(50),
     website VARCHAR(150),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,

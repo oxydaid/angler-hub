@@ -12,8 +12,19 @@ type LoginReq struct {
 }
 
 type UserRes struct {
-	ID       string `json:"id"`
-	Email    string `json:"email"`
-	FullName string `json:"full_name"`
-	Role     string `json:"role"`
+	ID        string `json:"id"`
+	Email     string `json:"email"`
+	FullName  string `json:"full_name"`
+	Role      string `json:"role"`
+	AvatarURL string `json:"avatar_url"`
 }
+
+type UpdateRoleReq struct {
+	Role string `json:"role" validate:"required"`
+}
+
+type UpdateProfileReq struct {
+	FullName  string `json:"full_name" validate:"required,min=3"`
+	AvatarURL string `json:"avatar_url"`
+}
+

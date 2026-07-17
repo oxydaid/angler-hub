@@ -9,6 +9,8 @@ import (
 	"github.com/anglerhub/backend/internal/modules/bait"
 	"github.com/anglerhub/backend/internal/modules/fish"
 	"github.com/anglerhub/backend/internal/modules/spot"
+	"github.com/anglerhub/backend/internal/modules/stats"
+	"github.com/anglerhub/backend/internal/modules/upload"
 )
 
 func SetupRoutes(app *fiber.App, db *pgxpool.Pool, jwtSecret string) {
@@ -17,6 +19,27 @@ func SetupRoutes(app *fiber.App, db *pgxpool.Pool, jwtSecret string) {
 	authService := auth.NewAuthService(userRepo, jwtSecret)
 	authHandler := auth.NewAuthHandler(authService)
 
+	fishRepo := fish.NewFishRepository(db)
+	fishService := fish.NewFishService(fishRepo)
+	fishHandler := fish.NewFishHandler(fishService)
+
+	baitRepo := bait.NewBaitRepository(db)
+	baitService := bait.NewBaitService(baitRepo)
+	baitHandler := bait.NewBaitHandler(baitService)
+
+	spotRepo := spot.NewSpotRepository(db)
+	spotService := spot.NewSpotService(spotRepo)
+	spotHandler := spot.NewSpotHandler(spotService)
+
+	statsRepo := stats.NewStatsRepository(db)
+	statsService := stats.NewStatsService(statsRepo)
+	statsHandler := stats.NewStatsHandler(statsService)
+
+	uploadHandler := upload.NewUploadHandler()
+
+	// 1b. Serve Static Files
+	app.Static("/uploads", "./uploads")
+
 	// 2. Setup Middleware Grouping
 	api := app.Group("/api/v1")
 
@@ -24,7 +47,26 @@ func SetupRoutes(app *fiber.App, db *pgxpool.Pool, jwtSecret string) {
 	authRoutes := api.Group("/auth")
 	authRoutes.Post("/register", authHandler.Register)
 	authRoutes.Post("/login", authHandler.Login)
-	// Catatan: Logout cukup membuat handler yang memanggil c.ClearCookie("jwt_session")
+
+	// FISH (Public)
+	fishRoutes := api.Group("/fishes")
+	fishRoutes.Get("/", fishHandler.GetAll)
+	fishRoutes.Get("/:slug", fishHandler.GetBySlug)
+	fishRoutes.Get("/:slug/baits", fishHandler.GetBaits)
+
+	// BAIT (Public)
+	baitRoutes := api.Group("/baits")
+	baitRoutes.Get("/", baitHandler.GetAll)
+	baitRoutes.Get("/:slug", baitHandler.GetBySlug)
+	baitRoutes.Get("/:slug/fishes", baitHandler.GetFishes)
+
+	// SPOT (Public)
+	spotRoutes := api.Group("/spots")
+	spotRoutes.Get("/nearby", spotHandler.GetNearby)
+	spotRoutes.Get("/", spotHandler.GetAll)
+	spotRoutes.Get("/:slug", spotHandler.GetBySlug)
+	spotRoutes.Get("/:slug/fishes", spotHandler.GetFishes)
+	spotRoutes.Get("/:slug/baits", spotHandler.GetBaits)
 
 	// 4. Protected Routes (Butuh Login)
 	protected := api.Group("/", middleware.RequireAuth(jwtSecret))
@@ -32,72 +74,65 @@ func SetupRoutes(app *fiber.App, db *pgxpool.Pool, jwtSecret string) {
 	// Contoh endpoint untuk tes
 	protected.Get("/profile/me", func(c *fiber.Ctx) error {
 		userID := c.Locals("user_id").(string)
-		role := c.Locals("role").(string)
+
+		user, err := userRepo.GetByID(c.Context(), userID)
+		if err != nil {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+				"success": false,
+				"message": "Pengguna tidak ditemukan",
+			})
+		}
 
 		return c.JSON(fiber.Map{
 			"success": true,
 			"message": "Welcome to your profile",
 			"data": fiber.Map{
-				"user_id": userID,
-				"role":    role,
+				"id":         user.ID,
+				"email":      user.Email,
+				"full_name":  user.FullName,
+				"role":       user.Role,
+				"avatar_url": user.AvatarURL,
 			},
 		})
 	})
 
-	// 5. Admin/Moderator Only Routes
-	adminRoutes := protected.Group("/admin", middleware.RequireRoles("admin", "moderator"))
-	adminRoutes.Get("/dashboard-stats", func(c *fiber.Ctx) error {
-		return c.JSON(fiber.Map{"success": true, "message": "Welcome Admin!"})
-	})
+	protected.Put("/profile/me", authHandler.UpdateProfile)
+	protected.Post("/upload", uploadHandler.UploadFile)
 
-	// FISH
-	fishRepo := fish.NewFishRepository(db)
-	fishService := fish.NewFishService(fishRepo) // Implementasi service tidak saya jabarkan detail demi menghemat baris, fokusnya ke mapping DTO -> Entitas
-	fishHandler := fish.NewFishHandler(fishService)
+	// Admin/Moderator Only Routes
+	adminGroup := protected.Group("/admin", middleware.RequireRoles("admin", "moderator"))
+	adminGroup.Get("/stats", statsHandler.GetStats)
 
-	// Public routes (Read-only)
-	fishRoutes := api.Group("/fishes")
-	fishRoutes.Get("/", fishHandler.GetAll)
-	fishRoutes.Get("/:slug", fishHandler.GetBySlug)
-	fishRoutes.Get("/:slug/baits", fishHandler.GetBaits)
-
-	// Protected routes (Admin/Moderator only untuk mutasi data)
+	// Protected mutations for fishes
 	adminFishes := protected.Group("/fishes", middleware.RequireRoles("admin", "moderator"))
 	adminFishes.Post("/", fishHandler.Create)
-	adminFishes.Put("/:id", fishHandler.Update)    // Menyusul
-	adminFishes.Delete("/:id", fishHandler.Delete) // Menyusul
+	adminFishes.Put("/:id", fishHandler.Update)
+	adminFishes.Delete("/:id", fishHandler.Delete)
 	adminFishes.Post("/:fish_id/baits/:bait_id", fishHandler.LinkBait)
+	adminFishes.Delete("/:fish_id/baits/:bait_id", fishHandler.UnlinkBait)
 
-	// BAIT
-	// Inisialisasi Modul Bait
-	baitRepo := bait.NewBaitRepository(db)
-	baitService := bait.NewBaitService(baitRepo)
-	baitHandler := bait.NewBaitHandler(baitService)
-
-	// Public Routes
-	baitRoutes := api.Group("/baits")
-	baitRoutes.Get("/", baitHandler.GetAll)
-	baitRoutes.Get("/:slug", baitHandler.GetBySlug)
-
-	// Protected Routes (Admin/Moderator)
+	// Protected mutations for baits
 	adminBaits := protected.Group("/baits", middleware.RequireRoles("admin", "moderator"))
 	adminBaits.Post("/", baitHandler.Create)
+	adminBaits.Put("/:id", baitHandler.Update)
+	adminBaits.Delete("/:id", baitHandler.Delete)
+	adminBaits.Post("/:bait_id/fishes/:fish_id", baitHandler.LinkFish)
+	adminBaits.Delete("/:bait_id/fishes/:fish_id", baitHandler.UnlinkFish)
 
-	// SPOT
-	// Inisialisasi Modul Spot
-	spotRepo := spot.NewSpotRepository(db)
-	spotService := spot.NewSpotService(spotRepo)
-	spotHandler := spot.NewSpotHandler(spotService)
-
-	// Public Routes
-	spotRoutes := api.Group("/spots")
-
-	// PENTING: /nearby harus di atas /:slug
-	spotRoutes.Get("/nearby", spotHandler.GetNearby)
-	spotRoutes.Get("/", spotHandler.GetAll) // Anda perlu melengkapi dummy handler ini
-	spotRoutes.Get("/:slug", spotHandler.GetBySlug)
-
-	// Protected Routes (Admin/Moderator)
+	// Protected mutations for spots
 	adminSpots := protected.Group("/spots", middleware.RequireRoles("admin", "moderator"))
 	adminSpots.Post("/", spotHandler.Create)
+	adminSpots.Put("/:id", spotHandler.Update)
+	adminSpots.Delete("/:id", spotHandler.Delete)
+	adminSpots.Post("/:spot_id/fishes/:fish_id", spotHandler.LinkFish)
+	adminSpots.Delete("/:spot_id/fishes/:fish_id", spotHandler.UnlinkFish)
+	adminSpots.Post("/:spot_id/baits/:bait_id", spotHandler.LinkBait)
+	adminSpots.Delete("/:spot_id/baits/:bait_id", spotHandler.UnlinkBait)
+
+	// Admin-only User management
+	adminUsers := protected.Group("/users", middleware.RequireRoles("admin"))
+	adminUsers.Get("/", authHandler.GetAll)
+	adminUsers.Put("/:id/role", authHandler.UpdateRole)
+	adminUsers.Delete("/:id", authHandler.Delete)
 }
+

@@ -56,3 +56,46 @@ func (s *baitService) GetAllBaits(ctx context.Context, page, limit int) ([]*core
 
 	return s.repo.FindAll(ctx, limit, offset)
 }
+
+func (s *baitService) GetRecommendedFishes(ctx context.Context, baitSlug string) ([]*core.RecommendedFish, error) {
+	return s.repo.GetRecommendedFishes(ctx, baitSlug)
+}
+
+func (s *baitService) LinkBaitToFish(ctx context.Context, baitID, fishID string, score int, notes string) error {
+	return s.repo.LinkToFish(ctx, fishID, baitID, score, notes)
+}
+
+func (s *baitService) UnlinkBaitFromFish(ctx context.Context, baitID, fishID string) error {
+	return s.repo.UnlinkFromFish(ctx, fishID, baitID)
+}
+
+func (s *baitService) UpdateBait(ctx context.Context, id string, req interface{}) (*core.Bait, error) {
+	dto, ok := req.(*CreateBaitReq)
+	if !ok {
+		return nil, errors.New("invalid request payload")
+	}
+
+	slug := dto.Slug
+	if slug == "" {
+		slug = utils.GenerateSlug(dto.Name)
+	}
+
+	bait := &core.Bait{
+		ID:          id,
+		Name:        dto.Name,
+		Slug:        slug,
+		Type:        dto.Type,
+		Description: dto.Description,
+		UsageMethod: dto.UsageMethod,
+		ImageURL:    dto.ImageURL,
+		IconURL:     dto.IconURL,
+	}
+
+	err := s.repo.Update(ctx, bait)
+	return bait, err
+}
+
+func (s *baitService) DeleteBait(ctx context.Context, id string) error {
+	return s.repo.Delete(ctx, id)
+}
+

@@ -56,6 +56,36 @@ func (r *baitRepo) FindAll(ctx context.Context, limit, offset int) ([]*core.Bait
 	return baits, total, err
 }
 
+func (r *baitRepo) GetRecommendedFishes(ctx context.Context, baitSlug string) ([]*core.RecommendedFish, error) {
+	query := `
+		SELECT f.id, f.name, f.slug, f.scientific_name, f.image_url, fb.effectiveness_score, fb.notes
+		FROM fishes f
+		JOIN fish_baits fb ON f.id = fb.fish_id
+		JOIN baits b ON b.id = fb.bait_id
+		WHERE b.slug = $1 AND f.deleted_at IS NULL
+		ORDER BY fb.effectiveness_score DESC
+	`
+	rows, err := r.db.Query(ctx, query, baitSlug)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var fishes []*core.RecommendedFish
+	for rows.Next() {
+		f := &core.RecommendedFish{}
+		err := rows.Scan(
+			&f.ID, &f.Name, &f.Slug, &f.ScientificName, &f.ImageURL,
+			&f.EffectivenessScore, &f.Notes,
+		)
+		if err != nil {
+			return nil, err
+		}
+		fishes = append(fishes, f)
+	}
+	return fishes, nil
+}
+
 func (r *baitRepo) LinkToFish(ctx context.Context, fishID, baitID string, score int, notes string) error {
 	query := `
 		INSERT INTO fish_baits (fish_id, bait_id, effectiveness_score, notes)
@@ -66,3 +96,29 @@ func (r *baitRepo) LinkToFish(ctx context.Context, fishID, baitID string, score 
 	_, err := r.db.Exec(ctx, query, fishID, baitID, score, notes)
 	return err
 }
+
+func (r *baitRepo) UnlinkFromFish(ctx context.Context, fishID, baitID string) error {
+	query := `DELETE FROM fish_baits WHERE fish_id = $1 AND bait_id = $2`
+	_, err := r.db.Exec(ctx, query, fishID, baitID)
+	return err
+}
+
+func (r *baitRepo) Update(ctx context.Context, b *core.Bait) error {
+	query := `
+		UPDATE baits
+		SET name = $1, slug = $2, type = $3, description = $4, usage_method = $5, 
+		    image_url = $6, icon_url = $7, updated_at = NOW()
+		WHERE id = $8 AND deleted_at IS NULL
+	`
+	_, err := r.db.Exec(ctx, query,
+		b.Name, b.Slug, b.Type, b.Description, b.UsageMethod, b.ImageURL, b.IconURL, b.ID,
+	)
+	return err
+}
+
+func (r *baitRepo) Delete(ctx context.Context, id string) error {
+	query := `UPDATE baits SET deleted_at = NOW() WHERE id = $1`
+	_, err := r.db.Exec(ctx, query, id)
+	return err
+}
+

@@ -88,3 +88,108 @@ func (h *SpotHandler) GetAll(c *fiber.Ctx) error {
 
 	return c.JSON(response.SuccessWithMeta("Success", spots, meta))
 }
+
+func (h *SpotHandler) Update(c *fiber.Ctx) error {
+	id := c.Params("id")
+	var req CreateSpotReq
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(response.Error("Invalid request body"))
+	}
+
+	spot, err := h.service.UpdateSpot(c.Context(), id, &req)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(response.Error(err.Error()))
+	}
+
+	return c.JSON(response.Success("Spot updated successfully", spot))
+}
+
+func (h *SpotHandler) Delete(c *fiber.Ctx) error {
+	id := c.Params("id")
+	err := h.service.DeleteSpot(c.Context(), id)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(response.Error(err.Error()))
+	}
+
+	return c.JSON(response.Success("Spot deleted successfully", nil))
+}
+
+func (h *SpotHandler) LinkFish(c *fiber.Ctx) error {
+	spotID := c.Params("spot_id")
+	fishID := c.Params("fish_id")
+
+	var req LinkFishReq
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(response.Error("Invalid request body"))
+	}
+
+	err := h.service.LinkFishToSpot(c.Context(), spotID, fishID, req.Percentage, req.AvgWeight, req.MaxWeight)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(response.Error(err.Error()))
+	}
+
+	return c.JSON(response.Success("Fish linked to spot successfully", nil))
+}
+
+func (h *SpotHandler) UnlinkFish(c *fiber.Ctx) error {
+	spotID := c.Params("spot_id")
+	fishID := c.Params("fish_id")
+
+	err := h.service.UnlinkFishFromSpot(c.Context(), spotID, fishID)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(response.Error(err.Error()))
+	}
+
+	return c.JSON(response.Success("Fish unlinked from spot successfully", nil))
+}
+
+func (h *SpotHandler) LinkBait(c *fiber.Ctx) error {
+	spotID := c.Params("spot_id")
+	baitID := c.Params("bait_id")
+
+	var req LinkBaitReq
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(response.Error("Invalid request body"))
+	}
+
+	err := h.service.LinkBaitToSpot(c.Context(), spotID, baitID, req.EffectivenessScore, req.Notes)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(response.Error(err.Error()))
+	}
+
+	return c.JSON(response.Success("Bait linked to spot successfully", nil))
+}
+
+func (h *SpotHandler) UnlinkBait(c *fiber.Ctx) error {
+	spotID := c.Params("spot_id")
+	baitID := c.Params("bait_id")
+
+	err := h.service.UnlinkBaitFromSpot(c.Context(), spotID, baitID)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(response.Error(err.Error()))
+	}
+
+	return c.JSON(response.Success("Bait unlinked from spot successfully", nil))
+}
+
+func (h *SpotHandler) GetFishes(c *fiber.Ctx) error {
+	slug := c.Params("slug")
+
+	fishes, err := h.service.GetSpotFishes(c.Context(), slug)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(response.Error(err.Error()))
+	}
+
+	return c.JSON(response.Success("Success", fishes))
+}
+
+func (h *SpotHandler) GetBaits(c *fiber.Ctx) error {
+	slug := c.Params("slug")
+
+	baits, err := h.service.GetSpotBaits(c.Context(), slug)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(response.Error(err.Error()))
+	}
+
+	return c.JSON(response.Success("Success", baits))
+}

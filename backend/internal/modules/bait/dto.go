@@ -9,3 +9,8 @@ type CreateBaitReq struct {
 	ImageURL    string `json:"image_url"`
 	IconURL     string `json:"icon_url"`
 }
+
+type LinkFishReq struct {
+	EffectivenessScore int    `json:"effectiveness_score"`
+	Notes              string `json:"notes"`
+}

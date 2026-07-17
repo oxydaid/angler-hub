@@ -65,13 +65,29 @@ func (h *FishHandler) GetAll(c *fiber.Ctx) error {
 	return c.JSON(response.SuccessWithMeta("Success", fishes, meta))
 }
 
-// Dummy handler agar router tidak merah (Nanti kita implementasi logikanya)
 func (h *FishHandler) Update(c *fiber.Ctx) error {
-	return c.SendStatus(fiber.StatusNotImplemented)
+	id := c.Params("id")
+	var req CreateFishReq
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(response.Error("Invalid request body"))
+	}
+
+	fish, err := h.service.UpdateFish(c.Context(), id, &req)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(response.Error(err.Error()))
+	}
+
+	return c.JSON(response.Success("Fish updated successfully", fish))
 }
 
 func (h *FishHandler) Delete(c *fiber.Ctx) error {
-	return c.SendStatus(fiber.StatusNotImplemented)
+	id := c.Params("id")
+	err := h.service.DeleteFish(c.Context(), id)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(response.Error(err.Error()))
+	}
+
+	return c.JSON(response.Success("Fish deleted successfully", nil))
 }
 
 // Tambahkan ke FishHandler
@@ -92,6 +108,18 @@ func (h *FishHandler) LinkBait(c *fiber.Ctx) error {
 	}
 
 	return c.JSON(response.Success("Bait linked to fish successfully", nil))
+}
+
+func (h *FishHandler) UnlinkBait(c *fiber.Ctx) error {
+	fishID := c.Params("fish_id")
+	baitID := c.Params("bait_id")
+
+	err := h.service.UnlinkBaitFromFish(c.Context(), fishID, baitID)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(response.Error("Failed to unlink bait from fish"))
+	}
+
+	return c.JSON(response.Success("Bait unlinked from fish successfully", nil))
 }
 
 func (h *FishHandler) GetBaits(c *fiber.Ctx) error {

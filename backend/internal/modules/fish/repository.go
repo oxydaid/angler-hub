@@ -116,3 +116,32 @@ func (r *fishRepo) LinkBait(ctx context.Context, fishID, baitID string, score in
 	_, err := r.db.Exec(ctx, query, fishID, baitID, score, notes)
 	return err
 }
+
+func (r *fishRepo) UnlinkBait(ctx context.Context, fishID, baitID string) error {
+	query := `DELETE FROM fish_baits WHERE fish_id = $1 AND bait_id = $2`
+	_, err := r.db.Exec(ctx, query, fishID, baitID)
+	return err
+}
+
+func (r *fishRepo) Update(ctx context.Context, f *core.Fish) error {
+	query := `
+		UPDATE fishes
+		SET name = $1, slug = $2, scientific_name = $3, description = $4, habitat = $5, 
+		    water_type = $6, activity_time = $7, difficulty = $8, size = $9, weight = $10, 
+		    image_url = $11, icon_url = $12, updated_at = NOW()
+		WHERE id = $13 AND deleted_at IS NULL
+	`
+	_, err := r.db.Exec(ctx, query,
+		f.Name, f.Slug, f.ScientificName, f.Description, f.Habitat,
+		f.WaterType, f.ActivityTime, f.Difficulty, f.Size, f.Weight,
+		f.ImageURL, f.IconURL, f.ID,
+	)
+	return err
+}
+
+func (r *fishRepo) Delete(ctx context.Context, id string) error {
+	query := `UPDATE fishes SET deleted_at = NOW() WHERE id = $1`
+	_, err := r.db.Exec(ctx, query, id)
+	return err
+}
+

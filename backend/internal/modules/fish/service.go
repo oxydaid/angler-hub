@@ -74,3 +74,43 @@ func (s *fishService) GetRecommendedBaits(ctx context.Context, fishSlug string) 
 func (s *fishService) LinkBaitToFish(ctx context.Context, fishID, baitID string, score int, notes string) error {
 	return s.repo.LinkBait(ctx, fishID, baitID, score, notes)
 }
+
+func (s *fishService) UnlinkBaitFromFish(ctx context.Context, fishID, baitID string) error {
+	return s.repo.UnlinkBait(ctx, fishID, baitID)
+}
+
+func (s *fishService) UpdateFish(ctx context.Context, id string, req interface{}) (*core.Fish, error) {
+	dto, ok := req.(*CreateFishReq)
+	if !ok {
+		return nil, errors.New("invalid request payload")
+	}
+
+	slug := dto.Slug
+	if slug == "" {
+		slug = utils.GenerateSlug(dto.Name)
+	}
+
+	fish := &core.Fish{
+		ID:             id,
+		Name:           dto.Name,
+		Slug:           slug,
+		ScientificName: dto.ScientificName,
+		Description:    dto.Description,
+		Habitat:        dto.Habitat,
+		WaterType:      dto.WaterType,
+		ActivityTime:   dto.ActivityTime,
+		Difficulty:     dto.Difficulty,
+		Size:           dto.Size,
+		Weight:         dto.Weight,
+		ImageURL:       dto.ImageURL,
+		IconURL:        dto.IconURL,
+	}
+
+	err := s.repo.Update(ctx, fish)
+	return fish, err
+}
+
+func (s *fishService) DeleteFish(ctx context.Context, id string) error {
+	return s.repo.Delete(ctx, id)
+}
+

@@ -12,6 +12,7 @@ import (
 	"github.com/anglerhub/backend/internal/router"
 	"github.com/anglerhub/backend/pkg/logger"
 	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/cors"
 )
 
 func main() {
@@ -37,6 +38,14 @@ func main() {
 		WriteTimeout:          10 * time.Second,
 		IdleTimeout:           30 * time.Second,
 	})
+
+	// Setup CORS untuk koneksi port 3000
+	app.Use(cors.New(cors.Config{
+		AllowOrigins:     "http://localhost:3000",
+		AllowHeaders:     "Origin, Content-Type, Accept, Authorization",
+		AllowMethods:     "GET, POST, PUT, DELETE, OPTIONS",
+		AllowCredentials: true,
+	}))
 
 	router.SetupRoutes(app, dbPool, os.Getenv("JWT_SECRET"))
 
